@@ -759,22 +759,42 @@ document.querySelectorAll("input[name=rider]").forEach(input=>{
     try{localStorage.setItem("frontier-rider",rider);}catch{}
   };
 });
-const savesKey="frontier-story-saves-v1";
+const guestSavesKey="frontier-story-saves-v1";
+const guestSlotKey="frontier-story-slot";
+let storyOwner=null;
 let slotIndex=0;
-let slots=Array(10).fill(null);
-try{
-  const saved=JSON.parse(localStorage.getItem(savesKey)||"[]");
-  if(Array.isArray(saved))slots=slots.map((_,i)=>{
-    const item=saved[i];
-    return item&&typeof item.name==="string"&&item.progress&&typeof item.progress==="object"?item:null;
-  });
-  const last=Number(localStorage.getItem("frontier-story-slot"));
-  if(Number.isInteger(last)&&last>=0&&last<10)slotIndex=last;
-}catch{}
+let slots;
+function storyStorageKey(key){
+  return storyOwner===null?key:key+":account:"+encodeURIComponent(storyOwner);
+}
+function readStorySlots(){
+  slotIndex=0;
+  slots=Array(10).fill(null);
+  try{
+    const saved=JSON.parse(localStorage.getItem(storyStorageKey(guestSavesKey))||"[]");
+    if(Array.isArray(saved))slots=slots.map((_,i)=>{
+      const item=saved[i];
+      return item&&typeof item.name==="string"&&item.progress&&typeof item.progress==="object"?item:null;
+    });
+    const last=Number(localStorage.getItem(storyStorageKey(guestSlotKey)));
+    if(Number.isInteger(last)&&last>=0&&last<10)slotIndex=last;
+  }catch{}
+}
+function switchStoryOwner(owner){
+  if(owner===storyOwner)return;
+  if(phase!=="menu")toMenu();
+  storyOwner=owner;
+  readStorySlots();
+  if(mode==="story")restoreSlot();
+  selectMenu();
+  renderSlots();
+  $("saveStatus").textContent="";
+}
+readStorySlots();
 function persistSlots(){
   try{
-    localStorage.setItem(savesKey,JSON.stringify(slots));
-    localStorage.setItem("frontier-story-slot",String(slotIndex));
+    localStorage.setItem(storyStorageKey(guestSavesKey),JSON.stringify(slots));
+    localStorage.setItem(storyStorageKey(guestSlotKey),String(slotIndex));
     return true;
   }catch{
     $("saveStatus").textContent="This browser could not save progress. Check its storage settings.";
@@ -880,7 +900,7 @@ $("saveForm").onsubmit=event=>{
   if(old)old.name=result.name;
   else{
     const progress={};
-    if(!slots.some(Boolean)){
+    if(storyOwner===null&&!slots.some(Boolean)){
       for(const key of Object.keys(modes)){
         try{
           const last=clamp(Number(localStorage.getItem("frontier-trail-"+key))||1,1,stages.length);
