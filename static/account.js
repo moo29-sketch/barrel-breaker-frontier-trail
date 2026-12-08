@@ -15,6 +15,7 @@ async function accountRequest(action, body) {
 
 async function refreshPrivateHistory() {
   const { account, results } = await accountRequest("profile");
+  switchStoryOwner(account?.username ?? null);
   signedInAccount = account;
   $("authForm").hidden = Boolean(account);
   $("privateAccount").hidden = !account;
